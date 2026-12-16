@@ -1,5 +1,7 @@
 const API_URL = 'https://script.google.com/macros/s/AKfycbwcIFyT92dwKwzSuXu1TXA2OUa-MHO_GFkL8vOaL5XWGDWUIGVw0YQOvZpEaaRYrrQ/exec';
 const MAIN_SHEET_ID = '11TA2pPlxqajVwkPEigNMPNfsV-12CExxmySk1OMw_v8';
+// Share links script (share-engine/, ADR-005). Empty until it is deployed: share/ then says links are not set up.
+const SHARE_API_URL = '';
 
 // Apps Script intermittently fails (timeouts, quota, concurrent-execution limits) and returns an
 // HTML error page without CORS headers, which the browser reports as a CORS error. Retry those.
@@ -50,9 +52,17 @@ const DataCache = (() => {
 
     // Every failure is swallowed: the cache only ever saves calls, it never breaks a page.
     // `set` copies the result now, before the page gets to change its rows.
+    // `forget` drops every cached read of the operation's worksheet, so the next SELECT fetches it again.
+    const sameWorksheet = ({ spreadsheetId, worksheet }) => cachedKey => {
+        const cached = JSON.parse(cachedKey);
+        return cached.spreadsheetId === spreadsheetId && cached.worksheet === worksheet;
+    };
     return {
         get: operation => cleared.then(() => run('readonly', store => store.get(key(operation)))).catch(() => undefined),
-        set: (operation, result) => { result = structuredClone(result); return run('readwrite', store => store.put(result, key(operation))).catch(() => undefined); }
+        set: (operation, result) => { result = structuredClone(result); return run('readwrite', store => store.put(result, key(operation))).catch(() => undefined); },
+        forget: operation => cleared.then(() => run('readonly', store => store.getAllKeys()))
+            .then(keys => Promise.all(keys.filter(sameWorksheet(operation)).map(stale => run('readwrite', store => store.delete(stale)))))
+            .catch(() => undefined)
     };
 })();
 
@@ -75,7 +85,9 @@ const EXPECTED_COLUMNS = {
     'db2.loads': ['deliverySession', 'transactionType', 'sender', 'via', 'receiver', 'senderAmount', 'viaSellAmount'],
     'temp.load': ['deliverySession', 'transactionType', 'sender', 'via', 'receiver', 'senderAmount', 'viaSellAmount'],
     'cal.occasions': ['occassionName', 'daysPrepend', 'daysAppend'],
-    'apiData': ['initialReading', 'currentReading', 'targetUnits', 'EstimatedBill']
+    'apiData': ['initialReading', 'currentReading', 'targetUnits', 'EstimatedBill'],
+    'dev': ['id', 'title', 'description', 'type', 'changeLevel', 'projectName', 'status', 'reporter', 'createdAt', 'updatedAt',
+        'aiQueries', 'aiAnswers']
     // `revenue` is not listed: app/profits/monthly.js matches its headers loosely and reports a missing one itself.
 };
 const SEEN_COLUMNS_KEY = 'mb-columns';
@@ -125,20 +137,29 @@ function checkColumns(operation, rows) {
 // Send a batch of operations to the GridBase engine; resolves to one { operationId, rowCount, rows }
 // per operation. A string body goes as text/plain, which avoids a CORS preflight; the engine parses it as JSON.
 // SELECTs already answered since the last refresh come from DataCache; only the rest are sent.
+// A batch with a write is sent once, never retried (a timed-out write may already be saved), and clears the
+// cached reads of the worksheets it wrote.
 async function callSheetsApi(operations) {
     if (window.Mb) await Mb.ready; // app pages: wait for the password gate in common.js
-    const cached = await Promise.all(operations.map(op => op.type === 'SELECT' ? DataCache.get(op) : undefined));
+    const isRead = op => op.type === 'SELECT';
+    const cached = await Promise.all(operations.map(op => isRead(op) ? DataCache.get(op) : undefined));
     const missing = operations.filter((op, i) => !cached[i]);
+    const writes = missing.filter(op => !isRead(op));
 
     let fetched = [];
     if (missing.length) {
-        const response = await fetchWithRetry(API_URL, {
-            method: 'POST',
-            body: JSON.stringify({ operations: missing })
-        });
+        let response;
+        try {
+            response = await fetchWithRetry(API_URL, {
+                method: 'POST',
+                body: JSON.stringify({ operations: missing })
+            }, writes.length ? 0 : undefined);
+        } finally {
+            await Promise.all(writes.map(op => DataCache.forget(op)));
+        }
         if (!response.success) throw new Error(response.error || JSON.stringify(response.errors));
         fetched = response.results;
-        missing.forEach((op, i) => { if (op.type === 'SELECT') DataCache.set(op, fetched[i]); });
+        missing.forEach((op, i) => { if (isRead(op)) DataCache.set(op, fetched[i]); });
     }
 
     let next = 0;
@@ -147,6 +168,12 @@ async function callSheetsApi(operations) {
         try { checkColumns(operations[i], result?.rows); } catch (error) { console.warn('Column check failed', error); }
     });
     return results;
+}
+
+// Open a share link: resolves to { success: true, view, rows | entries } or { success: false, error, attemptsLeft? }.
+// Same text/plain POST as callSheetsApi. Retried like a read: a retry after a timed-out wrong PIN can count it twice.
+async function callShareApi(token, pin) {
+    return fetchWithRetry(SHARE_API_URL, { method: 'POST', body: JSON.stringify({ token, pin }) });
 }
 
 // Dues always mean totalBalance. cumilativeCalculations' prev_due_balance and new_due_balance add up every

@@ -1,0 +1,6 @@
+{
+  "scriptId": "PASTE_SCRIPT_ID_HERE",
+  "rootDir": "",
+  "scriptExtensions": [".js"],
+  "jsonExtensions": [".json"]
+}

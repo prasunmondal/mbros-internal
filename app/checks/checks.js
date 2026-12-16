@@ -7,7 +7,7 @@
 (function () {
     // Spreadsheet IDs other than MAIN_SHEET_ID live in the pages that use them; repeated here for the checks.
     const ARCHIVE_SHEET_ID = "1-uKyCderO-4Zq-YRb8HEzPgbSZPJ_vdzWs2P3BqE2kw";   // app/statements/, app/deliveries/
-    const STAGING_SHEET_ID = "1X6HriHjIE0XfAblDlE7Uf5a8JTHu00kW2SWvTFKL78w";   // app/statements/, app/deliveries/
+    const STAGING_SHEET_ID = "1X6HriHjIE0XfAblDlE7Uf5a8JTHu00kW2SWvTFKL78w";   // app/statements/, app/deliveries/, app/ideas/
     const METER_SHEET_ID = "1VYrAZxWXE4bNA6HjoBWbGS17rQxaMgjvnrIUzopnHdY";     // app/meters/
 
     const SOURCES = [
@@ -18,7 +18,8 @@
         { key: "staged", spreadsheetId: STAGING_SHEET_ID, worksheet: "temp.load", usedBy: "Statements (staged rows)" },
         { key: "occasions", spreadsheetId: STAGING_SHEET_ID, worksheet: "cal.occasions", usedBy: "Past Deliveries" },
         { key: "revenue", spreadsheetId: MAIN_SHEET_ID, worksheet: "revenue", usedBy: "Dashboards (Balances)" },
-        { key: "meters", spreadsheetId: METER_SHEET_ID, worksheet: "apiData", usedBy: "Meters" }
+        { key: "meters", spreadsheetId: METER_SHEET_ID, worksheet: "apiData", usedBy: "Meters" },
+        { key: "dev", spreadsheetId: STAGING_SHEET_ID, worksheet: "dev", usedBy: "Ideas & Bugs" }
     ];
     const DELIVERY_NUMBERS = ["deliveredPc", "deliveredKg", "rate", "deliverAmount", "paidCash", "paidOnline", "discount",
         "autoAdjust", "adjustments", "prevAmount", "khataBalance", "totalBalance"];

@@ -10,6 +10,8 @@ sources:
   - app/meters/index.html
   - app/statements/index.html
   - pay/index.html
+  - share/share.js
+  - share-engine/Code.js
   - index.html
 ---
 # Product: business domain and rules
@@ -52,6 +54,13 @@ earns, plus pages customers use to pay.
   The 2025-10-31 "Migrate to newer balance sheet" Adjustment rows reset the supplier balances.
 - **Balance Tracker** (`app/customer-profit/`): one customer's balance on a day = `totalBalance` (else `khataBalance`) of their last delivery row that day, the 2023–2025 archive followed by `db2.deliveries` (archive rows from 2026 on dropped), carried forward to today; opening = first row's `prevAmount` + `totalBalance` − `khataBalance`. All customers = corrected `new_due_balance` of `cumilativeCalculations`. Billed = `deliverAmount`, received = `paidCash` + `paidOnline`, from the same rows, so received reads low where archive rows lack payments (mostly 2023). Range stats are daily-close based: average, std dev, least-squares trend (₹/30 days and a 30-day projection), biggest paydown = largest fall from a high to a later low, collection rate = received ÷ billed, days to collect = average balance ÷ average daily billing; the bridge's "other adjustments" is the change billed − received − discount doesn't explain `[inferred: metric definitions chosen when built, 2026-11-28]`.
 - **Records table** (`app/customer-profit/`, Balance Tracker tab): Due = billed − paid (`paidCash` + `paidOnline`), as specified by the owner (2026-11-28); discounts are not in it, so a group's Due is not its balance change. Smart grouping counts back from the range end (To, else today): weeks end on the chosen weekday, Sunday by default (owner chooses per view, 2026-11-28); the months run before the first of those weeks (any partial month first), older rows go by year.
+- **Share links** (`share/`, ADR-005): a link shows one customer or business statement for the names
+  configured for it, opened with a numeric PIN; the `urls` tab of the staging sheet stores only hashes of link and PIN. Per link the config
+  says what is shown and which view settings (names, start date, end date) the viewer may change;
+  the data itself is never editable. A link can be switched off or expire; 5 wrong PINs in a row lock
+  it until the owner resets the count (owner, 2026-12-01). The viewer's whole history for those names
+  is sent, rows before `minFromDate` are hidden on screen only, and columns the link does not show are
+  dropped by the script unless the maths needs them (owner, 2026-12-01).
 - **Commission** (`app/calculator/`): commission % = total discount % − discount passed on %.
   Payable = paying amount − discount passed on. Defaults: 5% total, 3% passed on.
 - **Expenses** (`app/profits/profits.js`): broken down into car, labour and extra expenses

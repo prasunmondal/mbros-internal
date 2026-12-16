@@ -4,6 +4,8 @@
     // Site root, worked out from this script's own URL (assets/js/common.js), so links work
     // under any base path (custom domain or a GitHub Pages project path).
     const ROOT = new URL('../../', document.currentScript.src);
+    // <script ... data-public> on a public page (share/): helpers only, no password gate, app header or service worker.
+    const PUBLIC = document.currentScript.hasAttribute('data-public');
 
     // Single source for the app navigation and the overview page's tool cards.
     const TOOLS = [
@@ -19,6 +21,8 @@
           description: 'One day: loading, sales, dues, expenses, profit, staff and customer deliveries.' },
         { id: 'customer-profit', path: 'app/customer-profit/', title: 'Customer Profile', group: 'Reports',
           description: 'Profit, debt movement and balance history for a customer over a date range.' },
+        { id: 'ideas', path: 'app/ideas/', title: 'Ideas & Bugs', group: 'Admin',
+          description: 'Log and update ideas, bugs, tasks and improvements, and answer the AI triage questions.' },
         { id: 'checks', path: 'app/checks/', title: 'Data Checks', group: 'Admin',
           description: 'Runs sanity checks on every worksheet the site reads and shows what passes or fails.' }
     ];
@@ -64,7 +68,9 @@
     // Resolves once the password is accepted; callSheetsApi waits on it, so nothing loads while locked.
     const ready = new Promise(resolve => { unlock = resolve; });
     const unlockedAt = storedUnlockTime();
-    if (unlockedAt !== null) {
+    if (PUBLIC) {
+        unlock();
+    } else if (unlockedAt !== null) {
         unlock();
         scheduleExpiry(unlockedAt);
     } else {
@@ -155,9 +161,10 @@
         return formatNumber(number, Number.isInteger(Math.round(number * 100) / 100) ? 0 : 2);
     }
 
+    // The sign comes from the rounded amount, so a running total left at −0.0000001 shows ₹0, not −₹0.
     function formatINR(value, decimals = 0) {
         const number = Number(value) || 0;
-        return (number < 0 ? '−₹' : '₹') + formatNumber(Math.abs(number), decimals);
+        return (Number(number.toFixed(decimals)) < 0 ? '−₹' : '₹') + formatNumber(Math.abs(number), decimals);
     }
 
     // Show a loading / error / empty message in a `.status` element; type null hides it.
@@ -276,6 +283,7 @@
 
     function start() {
         compactPageHeader();
+        if (PUBLIC) return;
         renderShell();
         renderLock();
     }
@@ -312,7 +320,7 @@
 
     // Installable app (PWA): the service worker at the site root caches pages so the app opens
     // offline; sheet data still needs the network. Needs https (or localhost).
-    if ('serviceWorker' in navigator && window.isSecureContext) {
+    if (!PUBLIC && 'serviceWorker' in navigator && window.isSecureContext) {
         window.addEventListener('load', () => {
             navigator.serviceWorker.register(url('sw.js')).catch(error => console.warn('Service worker not registered', error));
         });

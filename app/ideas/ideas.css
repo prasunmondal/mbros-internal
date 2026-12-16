@@ -1,0 +1,94 @@
+/* Ideas & Bugs (app/ideas/). Pills, tags and cards take their colour from --c, set per element. */
+:root { --wt-purple: #7c3aed; }
+:root[data-theme="dark"] { --wt-purple: #a78bfa; }
+
+.wt-filters { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+.wt-search { max-width: 420px; }
+.wt-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.wt-pill {
+    padding: 4px 11px;
+    border: 1px solid var(--border-strong); border-radius: 999px;
+    background: transparent; color: var(--text-muted);
+    font: inherit; font-size: 0.8rem; cursor: pointer;
+}
+.wt-pill:hover { border-color: var(--c); }
+.wt-pill.is-selected {
+    border-color: var(--c); color: var(--c);
+    background: color-mix(in srgb, var(--c) 18%, transparent);
+    font-weight: 600;
+}
+.wt-pill:disabled { cursor: not-allowed; opacity: 0.6; }
+
+.wt-tag {
+    padding: 2px 7px; border-radius: 4px;
+    background: color-mix(in srgb, var(--c) 15%, transparent); color: var(--c);
+    font-size: 0.72rem; font-weight: 600; white-space: nowrap;
+}
+
+.wt-list { display: flex; flex-direction: column; gap: 8px; }
+
+.wt-card {
+    display: flex; flex-direction: column; gap: 4px; width: 100%;
+    padding: 10px 14px 10px 16px;
+    border: 1px solid var(--border); border-left: 3px solid var(--c); border-radius: var(--radius);
+    background: var(--surface); color: var(--text);
+    font: inherit; text-align: left; cursor: pointer;
+    box-shadow: var(--shadow-sm);
+}
+.wt-card:hover { border-color: var(--border-strong); border-left-color: var(--c); background: var(--row-hover); }
+/* Bugs stand out in a long list. */
+.wt-card.is-bug { border-left-width: 5px; background: color-mix(in srgb, var(--danger) 6%, var(--surface)); }
+.wt-card-title { font-weight: 600; font-size: 0.98rem; }
+.wt-card.is-closed .wt-card-title { color: var(--text-muted); }
+.wt-card.is-discarded .wt-card-title { text-decoration: line-through; }
+.wt-card-desc {
+    color: var(--text-muted); font-size: 0.86rem; white-space: pre-line;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.wt-card-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; }
+.wt-meta { margin-left: auto; color: var(--text-subtle); font-size: 0.75rem; }
+
+.wt-editor {
+    display: flex; flex-direction: column; gap: 10px;
+    padding: 14px;
+    border: 1px solid color-mix(in srgb, var(--c) 60%, transparent); border-radius: var(--radius);
+    background: var(--surface-muted);
+}
+.wt-editor-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; font-size: 0.85rem; }
+.wt-editor-head strong { color: var(--c); }
+.wt-textarea { resize: vertical; min-height: 2.6em; line-height: 1.45; }
+.wt-choice { display: flex; align-items: center; gap: 10px; }
+.wt-choice > .label { flex: none; width: 64px; }
+.wt-editor-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.wt-reporter-field { display: flex; align-items: center; gap: 8px; margin-right: auto; }
+.wt-reporter { width: 160px; padding: 6px 10px; }
+.wt-hint { margin-right: 4px; }
+.wt-delete { margin-right: auto; color: var(--danger); }
+.wt-delete:hover { border-color: var(--danger); color: var(--danger); }
+
+.wt-questions {
+    display: flex; flex-direction: column; gap: 14px;
+    padding: 12px;
+    border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+.wt-warn { color: var(--accent); }
+.wt-good { color: var(--brand); }
+.wt-question { display: flex; flex-direction: column; gap: 6px; }
+.wt-q-text { display: flex; gap: 8px; }
+.wt-q-num { flex: none; width: 28px; color: var(--accent); font-weight: 700; }
+.wt-q-indent { padding-left: 36px; }
+
+.wt-notes summary { color: var(--info); font-size: 0.82rem; cursor: pointer; }
+.wt-notes > div {
+    margin-top: 6px; padding: 8px 10px; border-radius: var(--radius-sm);
+    background: var(--surface); color: var(--text-muted); font-size: 0.82rem; white-space: pre-wrap;
+}
+
+@media (max-width: 600px) {
+    .wt-choice { align-items: flex-start; flex-direction: column; gap: 4px; }
+    .wt-q-indent { padding-left: 0; }
+    .wt-hint { display: none; }
+    .wt-meta { margin-left: 0; width: 100%; }
+}

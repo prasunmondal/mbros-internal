@@ -479,6 +479,7 @@
 </main>
 
 <script src="../../assets/js/config.js"></script>
+<script src="../../share-engine/statement-core.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
 <script src="../../assets/js/statement-pdf.js"></script>
@@ -690,37 +691,8 @@
             return data[0].rows.filter(row => row.name);
         }
 
-        // Group archive + current rows by customer, in date order. Each row's `change` is its khata balance minus
-        // the customer's previous khata balance, so the running balance always lands on the sheet's own balances.
-        // The part of that change the row's columns don't explain (2023 rows often lack payment amounts, and a few
-        // archive rows' prevAmount differs from the previous row's balance) counts as a cash payment when the
-        // balance fell, and as an adjustment when it rose.
         function buildCustomers() {
-            rowsByCustomer = new Map();
-            [...archiveRows, ...currentRows].forEach((row, index) => {
-                row.day = dayOf(row.timestamp);
-                row.index = index;
-                if (!rowsByCustomer.has(row.name)) rowsByCustomer.set(row.name, []);
-                rowsByCustomer.get(row.name).push(row);
-            });
-            rowsByCustomer.forEach(rows => {
-                rows.sort((a, b) => a.day.localeCompare(b.day) || a.index - b.index);
-                rows.forEach((row, i) => {
-                    // totalBalance = khataBalance + other balances. A move in other balances is an adjustment, not a payment.
-                    const other = entry => num(entry.totalBalance) - num(entry.khataBalance);
-                    const otherChange = i ? other(row) - other(rows[i - 1]) : 0;
-                    const previous = i ? num(rows[i - 1].totalBalance) : num(row.prevAmount) + other(row);
-                    row.change = num(row.totalBalance) - previous;
-                    // khataBalance = prevAmount + deliverAmount − paidCash − paidOnline − discount + autoAdjust + adjustments
-                    const explained = num(row.deliverAmount) - num(row.paidCash) - num(row.paidOnline)
-                        - num(row.discount) + num(row.autoAdjust) + num(row.adjustments) + otherChange;
-                    const unrecorded = row.change - explained;
-                    row.unrecordedPayment = unrecorded < -0.5 ? -unrecorded : 0;
-                    row.unrecordedIncrease = unrecorded > 0.5 ? unrecorded : 0;
-                    row.cash = num(row.paidCash) + row.unrecordedPayment;
-                    row.adjustment = num(row.autoAdjust) + num(row.adjustments) + otherChange + row.unrecordedIncrease;
-                });
-            });
+            rowsByCustomer = StatementCore.customerRowsByName([...archiveRows, ...currentRows], dayOf);
         }
 
         async function loadDeliveries() {
@@ -767,18 +739,6 @@
             renderCustomerList();
             renderStatement();
         });
-
-        // Balance before the range: last total balance before `from`, else the first row's balance before it.
-        function openingBalance(rows, from) {
-            const carriedIn = num(rows[0].prevAmount) + num(rows[0].totalBalance) - num(rows[0].khataBalance);
-            if (!from) return carriedIn;
-            let opening = carriedIn;
-            for (const row of rows) {
-                if (row.day >= from) break;
-                opening = num(row.totalBalance);
-            }
-            return opening;
-        }
 
         function addCells(tr, values, numericFrom) {
             values.forEach((value, i) => {
@@ -857,7 +817,7 @@
 
             names.forEach(name => {
                 const rows = rowsByCustomer.get(name);
-                const customerOpening = openingBalance(rows, from);
+                const customerOpening = StatementCore.customerOpening(rows, from);
                 const inRange = rows.filter(row => (!from || row.day >= from) && (!to || row.day <= to));
                 const sums = { kg: 0, delivered: 0, paid: 0, discount: 0, adjustment: 0, change: 0 };
                 inRange.forEach(row => {
@@ -909,10 +869,7 @@
                 totals.discount += num(row.discount);
                 totals.adjustment += adjustment;
 
-                const notes = [row.discountNote, row.autoAdjustNote, row.adjustmentNote, row.notes,
-                    row.unrecordedPayment && `Payment not entered in sheet ${Mb.formatNumber(row.unrecordedPayment, 0)}`,
-                    row.unrecordedIncrease && `Unrecorded balance change +${Mb.formatNumber(row.unrecordedIncrease, 0)}`]
-                    .filter(Boolean).join(' · ');
+                const notes = StatementCore.customerNote(row, Mb.formatNumber);
                 const tr = addCells(body.insertRow(), [
                     row.day,
                     row.name,
@@ -1030,26 +987,12 @@
 </script>
 <script>
     const num = value => Number(value) || 0;
-    const MBROS = 'MBros';
+    const MBROS = StatementCore.MBROS;
     const COLUMNS = 12;
 
     let entriesByParty = new Map();   // party -> entries in date order
     let dataReady = false;
     const selected = new Set();
-
-    // What one loads row does to MBros's balance with each party, as [party, amount, rate]:
-    // + means MBros owes that party more (it received goods or money), − means less (it paid or delivered).
-    function flows(row) {
-        const { sender, via, receiver } = row;
-        const sent = { amount: num(row.senderAmount), rate: row.senderRate };
-        // A blank viaSellAmount falls back to senderAmount; an entered 0 stays 0.
-        const sellBlank = row.viaSellAmount === '' || row.viaSellAmount == null;
-        const resold = via ? { amount: sellBlank ? sent.amount : num(row.viaSellAmount), rate: row.viaSellRate } : sent;
-        if (via === MBROS) return [[sender, sent.amount, sent.rate], [receiver, -resold.amount, resold.rate]];
-        if (receiver === MBROS) return [[via || sender, resold.amount, resold.rate]];
-        if (sender === MBROS) return [[via || receiver, -sent.amount, sent.rate]];
-        return [];
-    }
 
     // Staged transactions, not yet moved into db2.loads; same columns as db2.loads.
     const STAGING_SHEET_ID = '1X6HriHjIE0XfAblDlE7Uf5a8JTHu00kW2SWvTFKL78w';
@@ -1057,40 +1000,15 @@
     // Parties left off this page entirely (party list, statement, Due per party). Exact names as in the sheet.
     const HIDDEN_PARTIES = ['MBros Canara'];
 
-    // The party's place in a loads row, naming its note column (senderNote, viaNote, receiverNote).
-    // via first: when a row has a via, flows() books the party there.
-    const roleOf = (row, party) => party === row.via ? 'via' : party === row.sender ? 'sender' : 'receiver';
-
-    const oldNotes = row => [row.description, row.notes].filter(Boolean).join(' · ');
-
     async function loadEntries() {
         const [loads, staged] = await callSheetsApi([
             { type: "SELECT", spreadsheetId: MAIN_SHEET_ID, worksheet: "db2.loads", id: "mbros-github-site" },
             { type: "SELECT", spreadsheetId: STAGING_SHEET_ID, worksheet: "temp.load", id: "mbros-github-site-staged" }
         ]);
-        entriesByParty = new Map();
-        // Staged rows sort after the sheet's own rows of the same day.
-        const rows = [...loads.rows.map(row => ({ row })), ...staged.rows.map(row => ({ row, staged: true }))];
-        rows.forEach(({ row, staged }, index) => {
-            flows(row).forEach(([party, amount, rate]) => {
-                if (!party || party === MBROS || HIDDEN_PARTIES.includes(party) || !amount) return;
-                if (!entriesByParty.has(party)) entriesByParty.set(party, []);
-                entriesByParty.get(party).push({
-                    day: row.deliverySession, index, party, amount, rate, staged: !!staged,
-                    type: row.transactionType,
-                    route: [row.sender, row.via, row.receiver].filter(Boolean).join(' → '),
-                    pc: row.loadPc, kg: row.loadKg, method: row.paymentMethod,
-                    // MBros side shows internalNote; the company side shows the note for this party's place in the row.
-                    // Either falls back to the old description · notes when empty (rows from before these columns).
-                    internalNote: row.internalNote || oldNotes(row),
-                    partyNote: row[`${roleOf(row, party)}Note`] || oldNotes(row)
-                });
-            });
-        });
-        entriesByParty.forEach(entries => entries.sort((a, b) => a.day.localeCompare(b.day) || a.index - b.index));
+        entriesByParty = StatementCore.loadEntriesByParty(loads.rows, staged.rows, HIDDEN_PARTIES);
     }
 
-    const balanceOf = entries => entries.reduce((sum, entry) => sum + entry.amount, 0);
+    const balanceOf = StatementCore.balanceOf;
     const includeStaged = () => document.getElementById('includeStaged').checked;
     // A party's entries, with staged ones only when asked for.
     const entriesFor = (name, withStaged = includeStaged()) =>
@@ -1130,14 +1048,7 @@
     }
     const blankIfZero = (value, decimals = 0) => num(value) ? Mb.formatNumber(value, decimals) : '';
 
-    // Who pays whom for one party from its closing balance (positive: MBros owes the party), with a plain sentence.
-    function settlementLine(name, balance) {
-        const rounded = Math.round(balance);
-        const amount = Mb.formatINR(Math.abs(rounded), 0);
-        if (rounded > 0) return { payer: MBROS, payee: name, amount, text: `MBros has to pay ${name} ${amount}.` };
-        if (rounded < 0) return { payer: name, payee: MBROS, amount, text: `${name} has to pay MBros ${amount}.` };
-        return { text: `MBros and ${name} are settled. Nobody has to pay anything.` };
-    }
+    const settlementLine = (name, balance) => StatementCore.settlement(name, balance, Mb.formatINR);
 
     // Each line as payer → amount → payee with the sentence under it; the Share PDF uses the sentence (data-text).
     function renderSettlement(lines, asOf) {

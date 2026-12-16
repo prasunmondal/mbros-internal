@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Statement · Mondal Brothers</title>
+    <link rel="icon" href="../assets/img/favicon.svg" type="image/svg+xml">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Bengali:wght@400;600&display=swap">
+    <link rel="stylesheet" href="../assets/css/site.css">
+    <script src="../assets/js/common.js" data-public></script>
+    <style>
+        [hidden] { display: none !important; }   /* .lock-card, .field and the flex rows set display */
+        body { background: linear-gradient(180deg, var(--brand-strong) 0, var(--brand) 200px, var(--bg) 200px); min-height: 100vh; }
+        .share { max-width: 1100px; margin: 0 auto; padding: 28px 16px 48px; }
+        .share-head { color: #fff; display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+        .share-head .brand-mark { width: 44px; height: 44px; font-size: 1rem; background: rgba(255,255,255,0.15); }
+        .share-head h1 { font-size: 1.4rem; }
+        .share-head p { color: rgba(255,255,255,0.85); }
+        .bn { display: block; font-size: 0.9em; opacity: 0.85; font-weight: 500; }
+        .pin-card { margin: 0 auto; box-shadow: var(--shadow); }
+        .head-actions { margin-left: auto; display: flex; gap: 8px; }
+        .controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px; }
+        .controls .field { flex: 0 1 180px; }
+        .name-toggles { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 0.9rem; }
+        .name-toggles label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+        .name-toggles input { accent-color: var(--brand); width: 16px; height: 16px; }
+        .statement-meta { margin-top: 4px; color: var(--text-muted); font-size: 0.875rem; }
+        .table td.negative { color: var(--danger); }
+        .table tr.opening-row td { font-style: italic; color: var(--text-muted); }
+        .table td.note { color: var(--text-muted); font-size: 0.8rem; max-width: 260px; }
+        .table td.route { white-space: nowrap; color: var(--text-muted); font-size: 0.85rem; }
+        #statementTable td:first-child { white-space: nowrap; }
+        .totals-table { max-width: 460px; }
+        .totals-table td:last-child { font-weight: 700; }
+        .totals-table tr.total-row td { font-size: 1rem; }
+        .settlement { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+        .settlement li { padding: 12px 16px; border-radius: var(--radius-sm); background: var(--surface); border: 1px solid var(--border); font-weight: 600; }
+        .settlement li.mbros-pays { color: var(--brand-strong); }
+        .settlement li.pays-mbros { color: var(--danger); }
+        @page { size: A4 portrait; margin: 10mm; }
+        @media print {
+            body { background: none; }
+            .share { max-width: none; padding: 0; }
+            .table { font-size: 0.75rem; }
+            .table th, .table td { padding: 5px 8px; }
+            .card, .table-wrap { overflow: visible; }
+        }
+    </style>
+</head>
+<body>
+
+<main class="share">
+    <div class="share-head no-print">
+        <span class="brand-mark">MB</span>
+        <div>
+            <h1>Mondal Brothers</h1>
+            <p id="linkLabel">Statement · হিসাব</p>
+        </div>
+        <div class="head-actions" id="actions" hidden>
+            <button type="button" class="btn btn-secondary btn-icon" id="printBtn" title="Print" aria-label="Print"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6"/><rect x="6" y="14" width="12" height="7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/></svg></button>
+            <button type="button" class="btn btn-primary btn-icon" id="sharePdf" title="Share as PDF" aria-label="Share as PDF">
+                <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>
+            </button>
+        </div>
+    </div>
+
+    <form class="card lock-card pin-card" id="pinForm" hidden>
+        <h2>Enter PIN <span class="bn">পিন দিন</span></h2>
+        <div class="field">
+            <label for="pin">PIN · পিন</label>
+            <input class="input" id="pin" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="off" required autofocus>
+        </div>
+        <div class="status" id="pinStatus" hidden></div>
+        <button class="btn btn-primary btn-block" type="submit">Open · খুলুন</button>
+    </form>
+
+    <div class="card card-body lock-card pin-card" id="linkError" hidden>
+        <div class="status status-error" id="linkErrorText"></div>
+    </div>
+
+    <section id="report" hidden>
+        <div class="card card-body no-print" id="controls" hidden>
+            <div class="controls">
+                <div class="field" id="fromField" hidden>
+                    <label for="fromDate">From</label>
+                    <input type="date" id="fromDate" class="input">
+                </div>
+                <div class="field" id="toField" hidden>
+                    <label for="toDate">To</label>
+                    <input type="date" id="toDate" class="input">
+                </div>
+            </div>
+            <div class="name-toggles" id="nameToggles" hidden></div>
+        </div>
+
+        <p id="status" class="status" hidden style="margin-top: 16px;"></p>
+
+        <table class="print-frame" id="printFrame">
+            <thead><tr><td>
+                <div class="letterhead">
+                    <div class="letterhead-band">
+                        <div class="letterhead-name">Mondal Brothers</div>
+                        <div class="letterhead-row">
+                            <span class="letterhead-tagline">Wholesale Chicken Distributor</span>
+                            <span>Contact: 9734075801</span>
+                        </div>
+                    </div>
+                    <div class="letterhead-strip">
+                        <a href="tel:+919734075801">📞 Click to Call</a>
+                        <span>Visit Website: <a href="https://tinyurl.com/mondalbros">tinyurl.com/mondalbros</a></span>
+                    </div>
+                </div>
+            </td></tr></thead>
+            <tbody><tr><td>
+
+        <div class="section" id="settlementSection" hidden>
+            <h2 class="section-title" id="settlementTitle">Who pays whom</h2>
+            <ul class="settlement" id="settlementList"></ul>
+        </div>
+
+        <div class="section" id="summarySection">
+            <h2 class="section-title">Summary</h2>
+            <table class="table totals-table" id="totalsTable">
+                <thead><tr><th>Item</th><th class="num">Amount</th></tr></thead>
+                <tbody></tbody>
+            </table>
+        </div>
+
+        <div class="card section">
+            <div class="card-header">
+                <div>
+                    <h2 id="statementTitle">Statement</h2>
+                    <p class="statement-meta" id="statementMeta"></p>
+                </div>
+            </div>
+            <div class="table-wrap">
+                <table class="table" id="statementTable">
+                    <thead><tr></tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+
+            </td></tr></tbody>
+        </table>
+    </section>
+</main>
+
+<script src="../assets/js/config.js"></script>
+<script src="../share-engine/statement-core.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
+<script src="../assets/js/statement-pdf.js"></script>
+<script src="share.js"></script>
+</body>
+</html>

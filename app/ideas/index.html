@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Ideas &amp; Bugs · Mondal Brothers</title>
+    <link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
+    <link rel="manifest" href="../../manifest.webmanifest">
+    <link rel="apple-touch-icon" href="../../assets/img/apple-touch-icon.png">
+    <meta name="theme-color" content="#1f6f4a">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="MBros">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Bengali:wght@400;600&display=swap">
+    <link rel="stylesheet" href="../../assets/css/site.css">
+    <link rel="stylesheet" href="ideas.css">
+    <script src="../../assets/js/common.js"></script>
+</head>
+<body data-page="ideas">
+
+<main class="app-main">
+    <div class="container">
+
+        <div class="page-header">
+            <div>
+                <h1>Ideas &amp; Bugs</h1>
+                <p>Ideas, bugs, tasks and improvements for the app, the site and this internal site. Click an entry to edit it; press N to add one.</p>
+                <p id="counts" class="subtle"></p>
+            </div>
+            <div class="page-actions">
+                <button class="btn btn-secondary" type="button" id="refreshBtn">Refresh</button>
+                <button class="btn btn-primary" type="button" id="newBtn">+ New</button>
+            </div>
+        </div>
+
+        <p id="status" class="status" hidden></p>
+
+        <div class="wt-filters">
+            <input class="input wt-search" type="search" id="search" placeholder="Search title, description or id" aria-label="Search">
+            <div class="wt-pills" id="answerFilter"></div>
+            <div class="wt-pills" id="typeFilter" aria-label="Type"></div>
+            <div class="wt-pills" id="projectFilter" aria-label="Project"></div>
+            <div class="wt-pills" id="statusFilter" aria-label="Status"></div>
+        </div>
+
+        <div id="list" class="wt-list"></div>
+
+    </div>
+</main>
+
+<script src="../../assets/js/config.js"></script>
+<script src="ideas.js"></script>
+</body>
+</html>
